@@ -465,7 +465,7 @@ class _HomePageState extends State<HomePage> {
           SizedBox(
             height: 195,
             child: FutureBuilder<List<Game>>(
-              future: api.getGames(),
+              future: featuredGames,
               builder: (context, snapshot) {
                 final games = snapshot.data ?? [];
                 if (games.isEmpty) return const SizedBox();
