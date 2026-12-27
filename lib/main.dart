@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -297,9 +298,30 @@ class _HomePageState extends State<HomePage> {
   final api = GameService();
   final search = TextEditingController();
   String query = '';
+  Timer? searchTimer;
+  late Future<List<Game>> featuredGames;
+  late Future<List<Game>> searchResults;
+
+  @override
+  void initState() {
+    super.initState();
+    featuredGames = api.getGames();
+    searchResults = featuredGames;
+  }
+
+  void searchGames(String value) {
+    searchTimer?.cancel();
+    searchTimer = Timer(const Duration(milliseconds: 400), () {
+      setState(() {
+        query = value;
+        searchResults = api.getGames(search: query);
+      });
+    });
+  }
 
   @override
   void dispose() {
+    searchTimer?.cancel();
     search.dispose();
     super.dispose();
   }
@@ -339,7 +361,7 @@ class _HomePageState extends State<HomePage> {
 
   Widget gameResults() {
     return FutureBuilder<List<Game>>(
-      future: api.getGames(search: query),
+      future: searchResults,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Center(child: Padding(
@@ -390,7 +412,7 @@ class _HomePageState extends State<HomePage> {
                 style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
           ),
           FutureBuilder<List<Game>>(
-            future: api.getGames(),
+            future: featuredGames,
             builder: (context, snapshot) {
               if (!snapshot.hasData || snapshot.data!.isEmpty) {
                 return const SizedBox(height: 10);
@@ -422,7 +444,7 @@ class _HomePageState extends State<HomePage> {
             padding: const EdgeInsets.all(16),
             child: TextField(
               controller: search,
-              onChanged: (value) => setState(() => query = value),
+              onChanged: searchGames,
               decoration: const InputDecoration(
                 prefixIcon: Icon(Icons.search),
                 hintText: 'ابحث عن لعبة...',
