@@ -4,7 +4,7 @@ name: Build Flutter APK
 on:
   workflow_dispatch:
   push:
-    branches: [main, feature/firebase-rawg-student-version]
+    branches: [main, feature/firebase-rawg-student-version, release/gaming-hub-final]
 
 permissions:
   contents: read
