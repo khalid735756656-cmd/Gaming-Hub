@@ -708,8 +708,13 @@ class _GamePageState extends State<GamePage> {
           FutureBuilder<String>(
             future: GameService().getDescription(widget.game.id),
             builder: (context, snapshot) {
-              if (!snapshot.hasData) return const LinearProgressIndicator();
-              return Text(snapshot.data!, style: const TextStyle(height: 1.5));
+              if (snapshot.hasError) {
+                return const Text('تعذر تحميل وصف اللعبة حالياً.');
+              }
+              if (snapshot.connectionState == ConnectionState.waiting) {
+                return const LinearProgressIndicator();
+              }
+              return Text(snapshot.data ?? '', style: const TextStyle(height: 1.5));
             },
           ),
           const SizedBox(height: 22),
@@ -785,7 +790,15 @@ class ProfilePage extends StatelessWidget {
           return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
             stream: ratings.watchMine(user.uid),
             builder: (context, snapshot) {
-              final docs = snapshot.data?.docs ?? [];
+              if (snapshot.hasError) {
+                return const Center(
+                  child: Padding(
+                    padding: EdgeInsets.all(24),
+                    child: Text('تعذر تحميل تقييماتك. تحقق من اتصال Firebase وقواعد Firestore.'),
+                  ),
+                );
+              }
+              final docs = (snapshot.data?.docs ?? []).toList();
               docs.sort((a, b) {
                 final aDate = a.data()['updatedAt'] as Timestamp?;
                 final bDate = b.data()['updatedAt'] as Timestamp?;
