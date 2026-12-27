@@ -38,6 +38,17 @@ jobs:
       - name: Configure Firebase
         run: python3 scripts/setup_android.py
 
+      - name: Package complete source project
+        run: |
+          zip -r Gaming-Hub-source.zip . -x '.git/*' '.dart_tool/*' 'build/*' '*/build/*'
+
+      - name: Upload source project
+        uses: actions/upload-artifact@v4
+        with:
+          name: gaming-hub-complete-source
+          path: Gaming-Hub-source.zip
+          retention-days: 30
+
       - name: Install packages
         run: flutter pub get
 
@@ -60,17 +71,6 @@ jobs:
         env:
           RAWG_API_KEY: ${{ secrets.RAWG_API_KEY }}
         run: flutter build apk --release --dart-define=RAWG_API_KEY="$RAWG_API_KEY"
-
-      - name: Package complete source project
-        run: |
-          zip -r Gaming-Hub-source.zip . -x '.git/*' '.dart_tool/*' 'build/*' '*/build/*'
-
-      - name: Upload source project
-        uses: actions/upload-artifact@v4
-        with:
-          name: gaming-hub-complete-source
-          path: Gaming-Hub-source.zip
-          retention-days: 30
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
