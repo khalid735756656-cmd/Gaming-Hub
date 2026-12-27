@@ -10,7 +10,6 @@ import 'package:http/http.dart' as http;
 import 'package:carousel_slider/carousel_slider.dart';
 import 'package:percent_indicator/percent_indicator.dart';
 import 'package:card_swiper/card_swiper.dart';
-import 'package:getwidget/getwidget.dart';
 
 const purple = Color(0xFF8B5CF6);
 const apiKey = String.fromEnvironment('RAWG_API_KEY');
@@ -329,35 +328,52 @@ class _HomePageState extends State<HomePage> {
   }
 
   Widget gameCard(Game game) {
-    return GFCard(
+    return Card(
       color: const Color(0xFF1B1B2A),
-      image: game.image.isEmpty ? null :
-          Image.network(game.image, height: 130, fit: BoxFit.cover),
-      title: GFListTile(
-        title: Text(game.name, maxLines: 1,
-            overflow: TextOverflow.ellipsis),
-        subTitle: Text('تاريخ الإصدار: ${game.released}'),
+      clipBehavior: Clip.antiAlias,
+      margin: const EdgeInsets.all(8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (game.image.isNotEmpty)
+            Image.network(game.image, height: 130, width: double.infinity,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => const SizedBox(height: 130)),
+          ListTile(
+            title: Text(game.name, maxLines: 1,
+                overflow: TextOverflow.ellipsis),
+            subtitle: Text('تاريخ الإصدار: ${game.released}'),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+              stream: RatingService().watchGame(game.id),
+              builder: (context, snapshot) {
+                final docs = snapshot.data?.docs ?? [];
+                if (docs.isEmpty) {
+                  return const Text('لا توجد تقييمات من المستخدمين بعد');
+                }
+                double total = 0;
+                for (final doc in docs) {
+                  total += (doc.data()['stars'] as num).toDouble();
+                }
+                return Text('متوسط المستخدمين: ${(total / docs.length).toStringAsFixed(1)} / 5');
+              },
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: ElevatedButton(
+                onPressed: () => Navigator.push(context,
+                    MaterialPageRoute(builder: (_) => GamePage(game: game))),
+                child: const Text('التفاصيل والتقييم'),
+              ),
+            ),
+          ),
+        ],
       ),
-      content: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-        stream: RatingService().watchGame(game.id),
-        builder: (context, snapshot) {
-          final docs = snapshot.data?.docs ?? [];
-          if (docs.isEmpty) return const Text('لا توجد تقييمات من المستخدمين بعد');
-          double total = 0;
-          for (final doc in docs) {
-            total += (doc.data()['stars'] as num).toDouble();
-          }
-          return Text('متوسط المستخدمين: ${(total / docs.length).toStringAsFixed(1)} / 5');
-        },
-      ),
-      buttonBar: GFButtonBar(children: [
-        GFButton(
-          text: 'التفاصيل والتقييم',
-          color: purple,
-          onPressed: () => Navigator.push(context,
-              MaterialPageRoute(builder: (_) => GamePage(game: game))),
-        ),
-      ]),
     );
   }
 
