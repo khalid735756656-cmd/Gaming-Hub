@@ -99,6 +99,55 @@ class GameService {
   }
 }
 
+// صورة موحدة للألعاب مع معالجة الرابط الفارغ وفشل التحميل.
+class GamePoster extends StatelessWidget {
+  final String imageUrl;
+  final double? width;
+  final double height;
+  final BoxFit fit;
+
+  const GamePoster({
+    super.key,
+    required this.imageUrl,
+    this.width,
+    this.height = 140,
+    this.fit = BoxFit.cover,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final url = imageUrl.trim();
+    if (url.isEmpty) return _placeholder();
+    return Image.network(
+      url,
+      width: width,
+      height: height,
+      fit: fit,
+      loadingBuilder: (context, child, progress) {
+        if (progress == null) return child;
+        return Container(
+          width: width,
+          height: height,
+          color: const Color(0xFF252538),
+          alignment: Alignment.center,
+          child: const CircularProgressIndicator(strokeWidth: 2),
+        );
+      },
+      errorBuilder: (_, __, ___) => _placeholder(),
+    );
+  }
+
+  Widget _placeholder() {
+    return Container(
+      width: width,
+      height: height,
+      color: const Color(0xFF252538),
+      alignment: Alignment.center,
+      child: const Icon(Icons.sports_esports, size: 42, color: Colors.white54),
+    );
+  }
+}
+
 // إدارة تقييمات المستخدمين في Firestore
 class RatingService {
   final db = FirebaseFirestore.instance;
@@ -110,7 +159,9 @@ class RatingService {
 
   Stream<QuerySnapshot<Map<String, dynamic>>> watchMine(String uid) {
     return db.collection('ratings')
-        .where('userId', isEqualTo: uid).snapshots();
+        .where('userId', isEqualTo: uid)
+        .orderBy('updatedAt', descending: true)
+        .snapshots();
   }
 
   Future<int> myRating(int gameId, String uid) async {
@@ -335,10 +386,11 @@ class _HomePageState extends State<HomePage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (game.image.isNotEmpty)
-            Image.network(game.image, height: 130, width: double.infinity,
-                fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => const SizedBox(height: 130)),
+          GamePoster(
+            imageUrl: game.image,
+            height: 150,
+            width: double.infinity,
+          ),
           ListTile(
             title: Text(game.name, maxLines: 1,
                 overflow: TextOverflow.ellipsis),
@@ -446,7 +498,11 @@ class _HomePageState extends State<HomePage> {
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(15),
                     child: Stack(fit: StackFit.expand, children: [
-                      Image.network(game.image, fit: BoxFit.cover),
+                      GamePoster(
+                        imageUrl: game.image,
+                        height: double.infinity,
+                        width: double.infinity,
+                      ),
                       Container(
                         alignment: Alignment.bottomLeft,
                         padding: const EdgeInsets.all(12),
@@ -547,12 +603,14 @@ class _GamePageState extends State<GamePage> {
       body: ListView(
         padding: const EdgeInsets.all(18),
         children: [
-          if (widget.game.image.isNotEmpty)
-            ClipRRect(
-              borderRadius: BorderRadius.circular(15),
-              child: Image.network(widget.game.image,
-                  height: 210, fit: BoxFit.cover),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(15),
+            child: GamePoster(
+              imageUrl: widget.game.image,
+              height: 210,
+              width: double.infinity,
             ),
+          ),
           const SizedBox(height: 16),
           Text(widget.game.name,
               style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
@@ -659,12 +717,33 @@ class ProfilePage extends StatelessWidget {
                     final data = doc.data();
                     return Card(
                       child: ListTile(
-                        leading: data['image'] == ''
-                            ? const Icon(Icons.gamepad)
-                            : Image.network(data['image'], width: 55,
-                                fit: BoxFit.cover),
-                        title: Text(data['gameName'] ?? ''),
-                        subtitle: Text('تقييمك: ${data['stars']} / 5'),
+                        leading: ClipRRect(
+                          borderRadius: BorderRadius.circular(8),
+                          child: GamePoster(
+                            imageUrl: (data['image'] ?? '').toString(),
+                            width: 64,
+                            height: 64,
+                          ),
+                        ),
+                        title: Text(
+                          (data['gameName'] ?? 'لعبة بدون اسم').toString(),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        subtitle: Row(
+                          children: [
+                            const Text('تقييمك: '),
+                            ...List.generate(5, (index) => Icon(
+                              Icons.star,
+                              size: 15,
+                              color: index < ((data['stars'] ?? 0) as num).toInt()
+                                  ? Colors.amber
+                                  : Colors.white24,
+                            )),
+                            const SizedBox(width: 5),
+                            Text('${data['stars'] ?? 0}/5'),
+                          ],
+                        ),
                       ),
                     );
                   }),
