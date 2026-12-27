@@ -6,8 +6,13 @@ if [ ! -f android/settings.gradle.kts ] || [ ! -f android/app/build.gradle.kts ]
   exit 1
 fi
 
+mkdir -p android/app
+if [ ! -f android/app/google-services.json ] && [ -f google-services.json ]; then
+  cp google-services.json android/app/google-services.json
+fi
+
 if [ ! -f android/app/google-services.json ]; then
-  echo "Copy google-services.json into android/app/ first."
+  echo "google-services.json is missing."
   exit 1
 fi
 
