@@ -1,5 +1,5 @@
 name: Build Flutter APK
-# Rebuild after game image and profile rating updates
+# Build after restoring home artwork and offline fallback
 
 on:
   workflow_dispatch:
