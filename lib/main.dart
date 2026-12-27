@@ -500,7 +500,7 @@ class _HomePageState extends State<HomePage> {
                     child: Stack(fit: StackFit.expand, children: [
                       GamePoster(
                         imageUrl: game.image,
-                        height: double.infinity,
+                        height: 175,
                         width: double.infinity,
                       ),
                       Container(
