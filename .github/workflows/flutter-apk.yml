@@ -1,4 +1,5 @@
 name: Build Flutter APK
+# Rebuild after game image and profile rating updates
 
 on:
   workflow_dispatch:
