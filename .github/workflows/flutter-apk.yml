@@ -1,5 +1,5 @@
 name: Build Flutter APK
-# Build after restoring home artwork and offline fallback
+# Build APK after analyzer fix
 
 on:
   workflow_dispatch:
