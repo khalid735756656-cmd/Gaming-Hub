@@ -61,81 +61,80 @@ class Game {
 
   factory Game.fromJson(Map<String, dynamic> data) {
     return Game(
-      id: data['id'] ?? 0,
-      name: data['name'] ?? '',
-      image: data['background_image'] ?? '',
-      released: data['released'] ?? 'غير معروف',
-      rating: (data['rating'] ?? 0).toDouble(),
+      id: (data['id'] as num?)?.toInt() ?? 0,
+      name: (data['name'] ?? '').toString(),
+      image: (data['background_image'] ??
+          data['background_image_additional'] ?? '').toString(),
+      released: (data['released'] ?? 'غير معروف').toString(),
+      rating: ((data['rating'] ?? 0) as num).toDouble(),
     );
   }
+
+  Game copyWith({String? image}) => Game(
+    id: id, name: name, image: image ?? this.image,
+    released: released, rating: rating, description: description,
+  );
 }
 
-// Local fallback keeps the original game cards and images visible without a RAWG key.
-const fallbackGames = <Game>[
-  Game(id: 900001, name: 'God of War Ragnarök',
-      image: 'https://images.unsplash.com/photo-1511512578047-dfb367046420?w=900',
-      released: '2022', rating: 4.8,
-      description: 'مغامرة وقتال في عالم الأساطير، واستكشاف عوالم ومهام مختلفة.'),
-  Game(id: 900002, name: 'Call of Duty',
-      image: 'https://images.unsplash.com/photo-1542751371-adc38448a05e?w=900',
-      released: '2023', rating: 4.5,
-      description: 'لعبة تصويب ومنافسة جماعية تعتمد على التخطيط والعمل مع الفريق.'),
-  Game(id: 900003, name: 'Minecraft',
-      image: 'https://images.unsplash.com/photo-1603481546238-487240415921?w=900',
-      released: '2011', rating: 4.7,
-      description: 'ابنِ عالمك الخاص واجمع الموارد واستكشف أماكن جديدة.'),
-  Game(id: 900004, name: 'Fortnite',
-      image: 'https://images.unsplash.com/photo-1493711662062-fa541adb21fc?w=900',
-      released: '2017', rating: 4.4,
-      description: 'لعبة مغامرات ومنافسة جماعية في عالم متجدد.'),
-];
-
-// جلب الألعاب والبحث عنها من RAWG
+// جلب الألعاب والصور الأصلية من RAWG.
 class GameService {
   Future<List<Game>> getGames({String search = ''}) async {
-    // Keep the interface populated if the RAWG key is missing or the network fails.
-    if (apiKey.isEmpty) return _fallbackGames(search);
-
-    try {
-      final params = {
-        'key': apiKey,
-        'page_size': '20',
-        'ordering': '-added',
-      };
-      if (search.trim().isNotEmpty) params['search'] = search.trim();
-
-      final url = Uri.https('api.rawg.io', '/api/games', params);
-      final response = await http.get(url).timeout(const Duration(seconds: 15));
-      if (response.statusCode != 200) return _fallbackGames(search);
-
-      final data = jsonDecode(response.body);
-      final List list = data['results'] ?? [];
-      final games = list.map((item) => Game.fromJson(item)).toList();
-      return games.isEmpty ? _fallbackGames(search) : games;
-    } catch (_) {
-      return _fallbackGames(search);
+    if (apiKey.isEmpty) {
+      throw Exception('مفتاح RAWG غير مضبوط. أضفه في GitHub Secrets باسم RAWG_API_KEY ثم أعد البناء.');
     }
+    final params = <String, String>{
+      'key': apiKey,
+      'page_size': '40',
+      'ordering': '-added',
+    };
+    if (search.trim().isNotEmpty) params['search'] = search.trim();
+    final url = Uri.https('api.rawg.io', '/api/games', params);
+    final response = await http.get(url).timeout(const Duration(seconds: 25));
+    if (response.statusCode == 401 || response.statusCode == 403) {
+      throw Exception('مفتاح RAWG غير صحيح أو غير مفعّل.');
+    }
+    if (response.statusCode != 200) {
+      throw Exception('تعذر تحميل ألعاب RAWG. رمز الاستجابة: ' + response.statusCode.toString());
+    }
+    final data = jsonDecode(response.body) as Map<String, dynamic>;
+    final List list = data['results'] ?? [];
+    final games = list.whereType<Map<String, dynamic>>()
+        .map(Game.fromJson).toList();
+    final missingImages = games.where((game) => game.image.isEmpty).toList();
+    await Future.wait(missingImages.map((game) async {
+      final image = await getScreenshot(game.id);
+      if (image.isNotEmpty) {
+        final index = games.indexWhere((item) => item.id == game.id);
+        if (index >= 0) games[index] = game.copyWith(image: image);
+      }
+    }));
+    return games;
   }
 
-  List<Game> _fallbackGames(String search) {
-    final term = search.trim().toLowerCase();
-    if (term.isEmpty) return fallbackGames;
-    return fallbackGames.where((game) =>
-        game.name.toLowerCase().contains(term)).toList();
+  Future<String> getScreenshot(int gameId) async {
+    try {
+      final url = Uri.https('api.rawg.io', '/api/games/$gameId/screenshots', {
+        'key': apiKey, 'page_size': '1',
+      });
+      final response = await http.get(url).timeout(const Duration(seconds: 15));
+      if (response.statusCode != 200) return '';
+      final data = jsonDecode(response.body) as Map<String, dynamic>;
+      final List results = data['results'] ?? [];
+      if (results.isEmpty) return '';
+      return (results.first['image'] ?? '').toString();
+    } catch (_) {
+      return '';
+    }
   }
 
   Future<String> getDescription(int id) async {
-    if (apiKey.isEmpty) {
-      for (final game in fallbackGames) {
-        if (game.id == id) return game.description;
-      }
-      return '';
-    }
+    if (apiKey.isEmpty) return '';
     try {
       final url = Uri.https('api.rawg.io', '/api/games/$id', {'key': apiKey});
-      final response = await http.get(url).timeout(const Duration(seconds: 15));
+      final response = await http.get(url).timeout(const Duration(seconds: 20));
       if (response.statusCode != 200) return '';
-      return jsonDecode(response.body)['description_raw'] ?? '';
+      final data = jsonDecode(response.body) as Map<String, dynamic>;
+      return (data['description_raw'] ?? '').toString();
     } catch (_) {
       return '';
     }
@@ -200,10 +199,10 @@ class RatingService {
         .where('gameId', isEqualTo: gameId).snapshots();
   }
 
+  // Sort in the app to avoid a Firestore composite-index requirement.
   Stream<QuerySnapshot<Map<String, dynamic>>> watchMine(String uid) {
     return db.collection('ratings')
         .where('userId', isEqualTo: uid)
-        .orderBy('updatedAt', descending: true)
         .snapshots();
   }
 
@@ -658,21 +657,32 @@ class _GamePageState extends State<GamePage> {
   }
 
   Future<void> loadRating() async {
-    final user = FirebaseAuth.instance.currentUser!;
-    final value = await ratings.myRating(widget.game.id, user.uid);
-    if (!mounted) return;
-    setState(() {
-      myStars = value;
-      loading = false;
-    });
+    try {
+      final user = FirebaseAuth.instance.currentUser;
+      if (user == null) throw Exception('سجّل الدخول أولاً');
+      final value = await ratings.myRating(widget.game.id, user.uid)
+          .timeout(const Duration(seconds: 12));
+      if (!mounted) return;
+      setState(() => myStars = value);
+    } catch (_) {
+      if (mounted) showMessage(context, 'تعذر تحميل تقييمك. تحقق من اتصال Firebase.');
+    } finally {
+      if (mounted) setState(() => loading = false);
+    }
   }
 
   Future<void> saveRating(int stars) async {
-    final user = FirebaseAuth.instance.currentUser!;
-    await ratings.save(widget.game, user.uid, stars);
-    if (!mounted) return;
-    setState(() => myStars = stars);
-    showMessage(context, 'تم حفظ تقييمك');
+    try {
+      final user = FirebaseAuth.instance.currentUser;
+      if (user == null) throw Exception('سجّل الدخول أولاً');
+      await ratings.save(widget.game, user.uid, stars)
+          .timeout(const Duration(seconds: 15));
+      if (!mounted) return;
+      setState(() => myStars = stars);
+      showMessage(context, 'تم حفظ تقييمك');
+    } catch (_) {
+      if (mounted) showMessage(context, 'تعذر حفظ التقييم. تحقق من إعدادات Firestore والصلاحيات.');
+    }
   }
 
   @override
@@ -720,8 +730,16 @@ class _GamePageState extends State<GamePage> {
           StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
             stream: ratings.watchGame(widget.game.id),
             builder: (context, snapshot) {
-              if (!snapshot.hasData) return const Text('جارٍ تحميل التقييمات');
-              final docs = snapshot.data!.docs;
+              if (snapshot.hasError) {
+                return const Text('تعذر تحميل التقييمات. تحقق من اتصال Firebase وقواعد Firestore.');
+              }
+              if (snapshot.connectionState == ConnectionState.waiting && !snapshot.hasData) {
+                return const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 8),
+                  child: LinearProgressIndicator(),
+                );
+              }
+              final docs = snapshot.data?.docs ?? [];
               if (docs.isEmpty) return const Text('لا توجد تقييمات بعد');
               double total = 0;
               for (final doc in docs) {
@@ -768,6 +786,12 @@ class ProfilePage extends StatelessWidget {
             stream: ratings.watchMine(user.uid),
             builder: (context, snapshot) {
               final docs = snapshot.data?.docs ?? [];
+              docs.sort((a, b) {
+                final aDate = a.data()['updatedAt'] as Timestamp?;
+                final bDate = b.data()['updatedAt'] as Timestamp?;
+                return (bDate?.millisecondsSinceEpoch ?? 0)
+                    .compareTo(aDate?.millisecondsSinceEpoch ?? 0);
+              });
               return ListView(
                 padding: const EdgeInsets.all(20),
                 children: [
