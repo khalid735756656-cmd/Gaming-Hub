@@ -1,7 +1,7 @@
 name: gaming_hub
-description: Simple student Flutter Gaming Hub
+description: Gaming Hub Flutter app
 publish_to: 'none'
-version: 1.0.0+1
+version: 1.1.0+2
 environment:
   sdk: '>=3.3.0 <4.0.0'
 dependencies:
@@ -14,9 +14,13 @@ dependencies:
   carousel_slider: ^5.0.0
   percent_indicator: ^4.2.4
   card_swiper: ^3.0.1
+  cached_network_image: ^3.4.1
+  shared_preferences: ^2.3.5
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^5.0.0
 flutter:
   uses-material-design: true
+  assets:
+    - assets/
