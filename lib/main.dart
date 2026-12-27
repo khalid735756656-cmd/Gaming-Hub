@@ -314,7 +314,18 @@ class _HomePageState extends State<HomePage> {
             overflow: TextOverflow.ellipsis),
         subTitle: Text('تاريخ الإصدار: ${game.released}'),
       ),
-      content: Text('تقييم RAWG: ${game.rating} / 5'),
+      content: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+        stream: RatingService().watchGame(game.id),
+        builder: (context, snapshot) {
+          final docs = snapshot.data?.docs ?? [];
+          if (docs.isEmpty) return const Text('لا توجد تقييمات من المستخدمين بعد');
+          double total = 0;
+          for (final doc in docs) {
+            total += (doc.data()['stars'] as num).toDouble();
+          }
+          return Text('متوسط المستخدمين: ${(total / docs.length).toStringAsFixed(1)} / 5');
+        },
+      ),
       buttonBar: GFButtonBar(children: [
         GFButton(
           text: 'التفاصيل والتقييم',
