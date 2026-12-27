@@ -70,32 +70,75 @@ class Game {
   }
 }
 
+// Local fallback keeps the original game cards and images visible without a RAWG key.
+const fallbackGames = <Game>[
+  Game(id: 900001, name: 'God of War Ragnarök',
+      image: 'https://images.unsplash.com/photo-1511512578047-dfb367046420?w=900',
+      released: '2022', rating: 4.8,
+      description: 'مغامرة وقتال في عالم الأساطير، واستكشاف عوالم ومهام مختلفة.'),
+  Game(id: 900002, name: 'Call of Duty',
+      image: 'https://images.unsplash.com/photo-1542751371-adc38448a05e?w=900',
+      released: '2023', rating: 4.5,
+      description: 'لعبة تصويب ومنافسة جماعية تعتمد على التخطيط والعمل مع الفريق.'),
+  Game(id: 900003, name: 'Minecraft',
+      image: 'https://images.unsplash.com/photo-1603481546238-487240415921?w=900',
+      released: '2011', rating: 4.7,
+      description: 'ابنِ عالمك الخاص واجمع الموارد واستكشف أماكن جديدة.'),
+  Game(id: 900004, name: 'Fortnite',
+      image: 'https://images.unsplash.com/photo-1493711662062-fa541adb21fc?w=900',
+      released: '2017', rating: 4.4,
+      description: 'لعبة مغامرات ومنافسة جماعية في عالم متجدد.'),
+];
+
 // جلب الألعاب والبحث عنها من RAWG
 class GameService {
   Future<List<Game>> getGames({String search = ''}) async {
-    if (apiKey.isEmpty) throw Exception('أضف مفتاح RAWG في إعدادات التشغيل');
+    // Keep the interface populated if the RAWG key is missing or the network fails.
+    if (apiKey.isEmpty) return _fallbackGames(search);
 
-    final params = {
-      'key': apiKey,
-      'page_size': '20',
-      'ordering': '-added',
-    };
-    if (search.trim().isNotEmpty) params['search'] = search.trim();
+    try {
+      final params = {
+        'key': apiKey,
+        'page_size': '20',
+        'ordering': '-added',
+      };
+      if (search.trim().isNotEmpty) params['search'] = search.trim();
 
-    final url = Uri.https('api.rawg.io', '/api/games', params);
-    final response = await http.get(url);
-    if (response.statusCode != 200) throw Exception('تعذر تحميل الألعاب');
+      final url = Uri.https('api.rawg.io', '/api/games', params);
+      final response = await http.get(url).timeout(const Duration(seconds: 15));
+      if (response.statusCode != 200) return _fallbackGames(search);
 
-    final data = jsonDecode(response.body);
-    final List list = data['results'] ?? [];
-    return list.map((item) => Game.fromJson(item)).toList();
+      final data = jsonDecode(response.body);
+      final List list = data['results'] ?? [];
+      final games = list.map((item) => Game.fromJson(item)).toList();
+      return games.isEmpty ? _fallbackGames(search) : games;
+    } catch (_) {
+      return _fallbackGames(search);
+    }
+  }
+
+  List<Game> _fallbackGames(String search) {
+    final term = search.trim().toLowerCase();
+    if (term.isEmpty) return fallbackGames;
+    return fallbackGames.where((game) =>
+        game.name.toLowerCase().contains(term)).toList();
   }
 
   Future<String> getDescription(int id) async {
-    final url = Uri.https('api.rawg.io', '/api/games/$id', {'key': apiKey});
-    final response = await http.get(url);
-    if (response.statusCode != 200) return '';
-    return jsonDecode(response.body)['description_raw'] ?? '';
+    if (apiKey.isEmpty) {
+      for (final game in fallbackGames) {
+        if (game.id == id) return game.description;
+      }
+      return '';
+    }
+    try {
+      final url = Uri.https('api.rawg.io', '/api/games/$id', {'key': apiKey});
+      final response = await http.get(url).timeout(const Duration(seconds: 15));
+      if (response.statusCode != 200) return '';
+      return jsonDecode(response.body)['description_raw'] ?? '';
+    } catch (_) {
+      return '';
+    }
   }
 }
 
@@ -533,6 +576,42 @@ class _HomePageState extends State<HomePage> {
                 style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
           ),
           gameResults(),
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Card(
+              color: const Color(0xFF1B1B2A),
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  children: [
+                    const Text('تقدم اللاعب',
+                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 14),
+                    CircularPercentIndicator(
+                      radius: 48,
+                      lineWidth: 9,
+                      percent: .75,
+                      center: const Text('75%'),
+                      progressColor: Colors.greenAccent,
+                      backgroundColor: Colors.white12,
+                      animation: true,
+                    ),
+                    const SizedBox(height: 15),
+                    LinearPercentIndicator(
+                      lineHeight: 12,
+                      percent: .8,
+                      progressColor: purple,
+                      backgroundColor: Colors.white12,
+                      animation: true,
+                      barRadius: const Radius.circular(10),
+                    ),
+                    const SizedBox(height: 8),
+                    const Text('إنجاز المهمة: جمع 100 نقطة - 80%'),
+                  ],
+                ),
+              ),
+            ),
+          ),
           const Padding(
             padding: EdgeInsets.all(16),
             child: Text('اكتشف ألعاباً أخرى',
