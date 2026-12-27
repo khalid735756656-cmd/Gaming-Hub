@@ -30,7 +30,7 @@ flutter run --dart-define=RAWG_API_KEY=YOUR_NEW_RAWG_KEY
 ```bash
 flutter create --project-name gaming_hub --platforms=android .
 flutter pub get
-bash scripts/setup_android.sh
+python scripts/setup_android.py
 flutter run --dart-define=RAWG_API_KEY=YOUR_NEW_RAWG_KEY
 ```
 
