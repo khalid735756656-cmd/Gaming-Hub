@@ -47,6 +47,15 @@ jobs:
       - name: Run tests
         run: flutter test
 
+      - name: Verify RAWG API key
+        env:
+          RAWG_API_KEY: ${{ secrets.RAWG_API_KEY }}
+        run: |
+          if [ -z "$RAWG_API_KEY" ]; then
+            echo "::error::Add RAWG_API_KEY in repository Actions secrets before building."
+            exit 1
+          fi
+
       - name: Build APK
         env:
           RAWG_API_KEY: ${{ secrets.RAWG_API_KEY }}
