@@ -211,7 +211,7 @@ class GameCard extends StatelessWidget{final Game game;const GameCard({super.key
     Row(children:[const Icon(Icons.star,color:gold,size:18),Text(' '+game.rating.toStringAsFixed(1)+' / 5  •  '+game.ratingCount.toString()+' تقييم')]),
     if(game.genres.isNotEmpty)Text(game.genres.take(3).map(arGenre).join(' • '),style:const TextStyle(color:cyan)),
   ])),
-]));}
+])));}
 class Poster extends StatelessWidget{final String url;const Poster({super.key,required this.url});@override Widget build(BuildContext c)=>url.isEmpty?fallback():CachedNetworkImage(imageUrl:url,fit:BoxFit.cover,placeholder:(_,__)=>Container(color:panel,child:const Center(child:CircularProgressIndicator(strokeWidth:2,color:cyan))),errorWidget:(_,__,___)=>fallback());Widget fallback()=>Container(color:panel,alignment:Alignment.center,child:const Icon(Icons.sports_esports,size:45,color:Colors.white38));}
 class GameDetailsPage extends StatefulWidget{final Game game;const GameDetailsPage({super.key,required this.game});@override State<GameDetailsPage> createState()=>_GameDetailsPageState();}
 class _GameDetailsPageState extends State<GameDetailsPage>{Game? full;List<Game> similar=[];int mine=0;bool loading=true,fav=false,saving=false;
