@@ -3,7 +3,7 @@ name: Build Flutter APK
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, feature/firebase-rawg-student-version]
 
 permissions:
   contents: read
@@ -11,35 +11,73 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 35
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
+
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
           channel: stable
           cache: true
-      - name: Generate missing Android project files
+
+      - name: Generate Android files
         run: |
           if [ ! -d android ]; then
             flutter create --project-name gaming_hub --platforms=android .
           fi
-      - name: Install dependencies
+
+      - name: Configure Firebase for Android
+        env:
+          FIREBASE_ANDROID_JSON: ${{ secrets.FIREBASE_ANDROID_JSON }}
+        run: |
+          if [ -z "$FIREBASE_ANDROID_JSON" ]; then
+            echo "Add the FIREBASE_ANDROID_JSON repository secret before building."
+            exit 1
+          fi
+          mkdir -p android/app
+          printf '%s' "$FIREBASE_ANDROID_JSON" > android/app/google-services.json
+          python3 - <<'PY'
+          from pathlib import Path
+          settings = Path("android/settings.gradle.kts")
+          text = settings.read_text()
+          plugin = 'id("com.google.gms.google-services") version "4.4.2" apply false'
+          if plugin not in text:
+              text = text.replace("plugins {", "plugins {\n    " + plugin, 1)
+              settings.write_text(text)
+          app = Path("android/app/build.gradle.kts")
+          text = app.read_text()
+          plugin = 'id("com.google.gms.google-services")'
+          if plugin not in text:
+              text = text.replace("plugins {", "plugins {\n    " + plugin, 1)
+              app.write_text(text)
+          PY
+
+      - name: Install packages
         run: flutter pub get
+
+      - name: Check Dart code
+        run: flutter analyze
+
       - name: Run tests
         run: flutter test
-      - name: Build debug APK
-        run: flutter build apk --debug
+
+      - name: Build APK
+        env:
+          RAWG_API_KEY: ${{ secrets.RAWG_API_KEY }}
+        run: flutter build apk --release --dart-define=RAWG_API_KEY="$RAWG_API_KEY"
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: gaming-hub-debug-apk
-          path: build/app/outputs/flutter-apk/app-debug.apk
+          name: gaming-hub-release-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
           retention-days: 14
