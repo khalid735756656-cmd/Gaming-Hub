@@ -1,30 +1,43 @@
 # Gaming Hub
 
-تطبيق Flutter لاستعراض الألعاب وإنشاء حسابات محلية وتقييم الألعاب لكل مستخدم.
+تطبيق Flutter جامعي بسيط لعرض الألعاب والبحث عنها وتقييمها.
 
-## المتطلبات
-- Flutter stable
-- Android SDK
-- Java 17
+## التقنيات
+- Flutter وDart
+- RAWG API لبيانات الألعاب والصور والبحث
+- Firebase Authentication للحسابات
+- Cloud Firestore للتقييمات
 
-## التشغيل محلياً
+## إعداد Firebase
+1. افتح Firebase Console.
+2. فعّل Authentication ثم Email/Password.
+3. أنشئ Cloud Firestore.
+4. انسخ ملف google-services.json إلى android/app/.
+5. أضف Google Services Gradle Plugin كما هو موضح في إعداد Android الرسمي.
+6. انشر قواعد firestore.rules من هذا المستودع.
+
+## مفتاح RAWG
+المفتاح الذي أرسلته سابقاً ظهر في المحادثة، لذلك لا تستخدمه مرة ثانية. أنشئ مفتاحاً جديداً.
+شغّل التطبيق بهذا الأمر:
+
+```bash
+flutter run --dart-define=RAWG_API_KEY=YOUR_NEW_RAWG_KEY
+```
+
+مفتاح API داخل تطبيق الهاتف يمكن استخراجه؛ هذا مقبول للعرض الجامعي فقط. عند نشر التطبيق استخدم خادماً وسيطاً لحمايته.
+
+## التشغيل
 ```bash
 flutter create --project-name gaming_hub --platforms=android .
 flutter pub get
-flutter test
-flutter run
+flutter run --dart-define=RAWG_API_KEY=YOUR_NEW_RAWG_KEY
 ```
 
 ## بناء APK
 ```bash
-flutter build apk --debug
+flutter build apk --release --dart-define=RAWG_API_KEY=YOUR_NEW_RAWG_KEY
 ```
 
-ملف APK الناتج: `build/app/outputs/flutter-apk/app-debug.apk`
-
-## البناء التلقائي
-شغّل workflow باسم **Build Flutter APK** من تبويب Actions في GitHub. يعمل تلقائياً عند الدفع إلى فرع `main`.
-ينشئ ملفات Android عند غيابها، يشغّل الاختبارات، ثم يرفع APK كـ Artifact.
-
-## تخزين البيانات
-تُحفظ الحسابات والتقييمات في قاعدة SQLite محلية على الجهاز. لا يوجد خادم مصادقة أو مزامنة بين الأجهزة في النسخة الحالية.
+## قاعدة البيانات
+- users/{uid}: اسم المستخدم والبريد وتاريخ إنشاء الحساب.
+- ratings/{gameId_uid}: تقييم واحد لكل مستخدم ولكل لعبة، ويحتوي gameId وgameName وimage وuserId وstars وupdatedAt.
