@@ -94,7 +94,7 @@ class GameService {
       throw Exception('مفتاح RAWG غير صحيح أو غير مفعّل.');
     }
     if (response.statusCode != 200) {
-      throw Exception('تعذر تحميل ألعاب RAWG. رمز الاستجابة: ' + response.statusCode.toString());
+      throw Exception('تعذر تحميل ألعاب RAWG. رمز الاستجابة: ${response.statusCode}');
     }
     final data = jsonDecode(response.body) as Map<String, dynamic>;
     final List list = data['results'] ?? [];
