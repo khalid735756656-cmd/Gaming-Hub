@@ -35,7 +35,7 @@ jobs:
           fi
 
       - name: Configure Firebase
-        run: bash scripts/setup_android.sh
+        run: python3 scripts/setup_android.py
 
       - name: Install packages
         run: flutter pub get
